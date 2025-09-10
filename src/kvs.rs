@@ -19,6 +19,9 @@ const COMPACTION_THRESHOLD: u64 = 1024 * 1024;
 
 /// The trait for kvs store
 pub trait KvsEngine {
+    fn open(path: impl Into<PathBuf>) -> Result<Self>
+    where
+        Self: Sized;
     fn set(&mut self, key: String, value: String) -> Result<()>;
     fn get(&mut self, key: String) -> Result<Option<String>>;
     fn remove(&mut self, key: String) -> Result<()>;
@@ -218,6 +221,13 @@ impl KvsEngine for KvStore {
         }
     }
 
+    /// Removes a key from the store
+    ///
+    /// If the key does not exist, throws an error.
+    ///
+    /// # Errors
+    ///
+    /// It propagates I/O or serialization errors during writing the log
     /// ```
     /// # use crate::kvs::KvsEngine;
     /// # use std::path::Path;
@@ -244,9 +254,6 @@ impl KvsEngine for KvStore {
         }
         Ok(())
     }
-}
-
-impl KvStore {
     /// Opens a `KvStore` with the given path
     ///
     /// This will create a new directory if the given one does not exist
@@ -256,13 +263,15 @@ impl KvStore {
     /// It propagates I/O or deserialization errors during log replay
     ///
     /// ```
-    /// # use kvs::KvStore;
+    /// # use crate::kvs::KvsEngine;
+    /// # use std::path::Path;
+    /// # use kvs::{KvStore, Result};
     /// #
-    /// # fn main() {
-    /// let mut store: KvStore = KvStore::open(Path::new(".")).unwrap();
+    /// # fn main() -> Result<()> {
+    /// # let mut store = KvStore::open(Path::new(".")).unwrap();
     /// # }
     /// ```
-    pub fn open(path: impl Into<PathBuf>) -> Result<Self> {
+    fn open(path: impl Into<PathBuf>) -> Result<Self> {
         let path = path.into();
         fs::create_dir_all(&path)?;
 
@@ -291,6 +300,12 @@ impl KvStore {
         })
     }
 
+    // fn open(path: impl Into<PathBuf>) -> Result<Self> where Self: Sized {
+    //     todo!()
+    // }
+}
+
+impl KvStore {
     /// Clears stale entries in the log
     fn compaction(&mut self) -> Result<()> {
         // Increase current gen by 2. Current gen + 1 is for the compaction file.

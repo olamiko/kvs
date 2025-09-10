@@ -1,8 +1,7 @@
 use clap::Parser;
-use kvs::{get_current_engine, log_engine};
+use kvs::{get_current_engine, log_engine, SledKvsEngine};
 use kvs::{Commands, KvStore, KvsEngine, KvsError, NetworkConnection, Result};
 use slog::*;
-use std::ops::Deref;
 use std::{
     net::{SocketAddr, TcpListener, TcpStream},
     path::Path,
@@ -25,6 +24,14 @@ fn setup_logging() -> Logger {
     slog::Logger::root(drain, o!())
 }
 
+fn get_store(engine_name: &str) -> Box<dyn KvsEngine> {
+    if engine_name == "kvs" {
+        Box::new(KvStore::open(Path::new(".")).unwrap())
+    } else {
+        Box::new(SledKvsEngine::open(Path::new(".")).unwrap())
+    }
+}
+
 pub fn main() -> Result<()> {
     let cli: Cli = Cli::parse();
 
@@ -41,7 +48,7 @@ pub fn main() -> Result<()> {
 
     match cli.engine.as_deref() {
         Some(eng_name) => match eng_name {
-            "kvs" | "sled" => { 
+            "kvs" | "sled" => {
                 println!("{}", eng_name);
                 if get_current_engine(Path::new("."))?.is_some_and(|v| v != eng_name.to_string()) {
                     return Err(KvsError::WrongEngineType(eng_name.to_string()));
@@ -58,8 +65,17 @@ pub fn main() -> Result<()> {
         }
     }
 
-    // Open store
-    let mut store: KvStore = KvStore::open(Path::new(".")).unwrap();
+    // Open store:
+    let mut store = get_store(&engine_name);
+    // match engine_name {
+    //     "kvs" => {
+    //         let store = KvStore::open(Path::new(".")).unwrap();
+    //     }
+    //     "sled" => {
+    //         let store = SledKvsEngine::open(Path::new(".")).unwrap();
+    //     }
+    // }
+    // let mut store: KvStore = KvStore::open(Path::new(".")).unwrap();
 
     info!(log, "Received Configuration"; "Engine name" => engine_name, "Ip Address and Port" => ip_port);
     let listener = TcpListener::bind(ip_port)?;
@@ -72,7 +88,7 @@ pub fn main() -> Result<()> {
     Ok(())
 }
 
-fn handle_request(mut stream: TcpStream, store: &mut KvStore, log: &Logger) -> Result<()> {
+fn handle_request(mut stream: TcpStream, store: &mut Box<dyn KvsEngine>, log: &Logger) -> Result<()> {
     let buf = NetworkConnection::receive_network_message(&mut stream)?;
 
     let message = NetworkConnection::deserialize_message(buf)?;

@@ -46,7 +46,7 @@ impl fmt::Display for KvsError {
             KvsError::AddrParseError(ref err) => write!(f, "IP Address Parse error: {}", err),
             KvsError::UnknownEngineType(eng_type) => write!(f, "Unknown Engine type: {}", eng_type),
             KvsError::SledError(ref err) => write!(f, "Sled Error: {}", err),
-            KvsError::WrongEngineType(engine_type) => write!(f, "Wrong Engine Type Detected"),
+            KvsError::WrongEngineType(engine_type) => write!(f, "Wrong Engine Type Detected: {}", engine_type),
         }
     }
 }
